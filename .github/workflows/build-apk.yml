@@ -37,6 +37,12 @@ jobs:
           repository: DrKLO/Telegram
           ref: ${{ env.UPSTREAM_SHA }}
           fetch-depth: 1
+          submodules: recursive
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          df -h /
 
       - name: Apply ZentraGram patch
         run: |
@@ -971,8 +977,11 @@ jobs:
 
       - name: Install Android SDK components
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          set +o pipefail
+          SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          echo "ANDROID_HOME=$ANDROID_HOME, sdkmanager=$SDKM"
+          yes | "$SDKM" --licenses | tail -n 3
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -987,7 +996,7 @@ jobs:
             args="-PRELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD -PRELEASE_KEY_ALIAS=$KEY_ALIAS -PRELEASE_KEY_PASSWORD=$KEY_PASSWORD"
           fi
           chmod +x gradlew
-          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" $args :TMessagesProj_AppStandalone:assembleAfatStandalone
+          ./gradlew --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" $args :TMessagesProj_AppStandalone:assembleAfatStandalone
 
       - name: Collect APK
         run: |
